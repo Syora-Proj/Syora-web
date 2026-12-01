@@ -11,7 +11,7 @@ import { SHOP_QUERY, COLLECTION_QUERY, PRODUCT_BY_HANDLE_QUERY, ALL_PRODUCTS_QUE
 
 const SKU_COLOUR_NAMES = {
   BLK: 'Black', NUD: 'Nude', BUR: 'Burgundy', RED: 'Red', TAN: 'Tan',
-  BEI: 'Taupe', BRN: 'Brown', CRM: 'Cream', GOL: 'Gold', MUL: 'Multi',
+  BEI: 'Taupe', BRN: 'Brown', CRM: 'Cream', GOL: 'Gold', ZBR: 'Multi',
 };
 
 /** SY-W-<CAT>-<NNN>-<COLOUR>[-<size>] -> { designKey: 'SY-W-<CAT>-<NNN>', colourName }. */
