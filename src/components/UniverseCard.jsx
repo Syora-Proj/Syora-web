@@ -16,12 +16,12 @@ export const CARD_ART = {
   },
   everyday: {
     src: '/universe-cards/everyday.webp',
-    alt: 'Woman wearing ivory quilted ballet flats with a bow detail on stone steps',
+    alt: 'Woman wearing black patent H-cutout flat slides with a cream linen skirt',
     panel: '#7a5636',
   },
   motion: {
     src: '/universe-cards/motion.webp',
-    alt: 'Woman tying white and beige sneakers on stone steps',
+    alt: 'Woman tying cream suede sneakers with black stripes and a gum sole on stone steps',
     panel: '#34281f',
   },
 };
