@@ -1,19 +1,18 @@
 /**
- * SYORA — GA4 Ecommerce Analytics
+ * SYORA — Ecommerce Analytics (GA4 via GTM + Meta Pixel)
  *
- * Fires standard GA4 ecommerce events at the correct touchpoints.
+ * Fires standard GA4 ecommerce events (dataLayer, for GTM) AND the matching
+ * Meta Pixel standard events (AddToCart, Purchase) at the correct touchpoints.
  * Import and call these functions from components — never inline.
  *
  * IMPORTANT:
- * - Requires GA4 Measurement ID configured via Google Tag Manager or gtag.js
- * - Does NOT fire purchase events until verified end-to-end
- * - Does NOT send PII (names, emails, card data)
- * - Purchase event is guarded against double-firing on page refresh
- *
- * To activate:
- * 1. Add your GTM container snippet to /index.html <head>
- * 2. OR add gtag.js snippet and set VITE_GA4_MEASUREMENT_ID
- * 3. Configure GA4 enhanced ecommerce in GTM/GA4
+ * - GA4 side requires GTM configured (see GTM-N6WQ7C7D) with GA4 Event tags
+ *   reading "Send Ecommerce Data: Data layer"
+ * - Meta Pixel side requires the base code in index.html (fbq) — fbTrack()
+ *   no-ops safely if it isn't present, so this file works either way
+ * - Does NOT send PII (names, emails, card data) to either destination
+ * - Purchase event (both destinations) is guarded against double-firing on
+ *   page refresh via the same sessionStorage key
  */
 
 /* ─────────────────────────────────────────────────────────────
@@ -25,6 +24,16 @@ function push(event) {
   window.dataLayer = window.dataLayer || [];
   window.dataLayer.push({ ecommerce: null }); // Clear previous ecommerce data
   window.dataLayer.push(event);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Safe Meta Pixel helper — no-ops if the Pixel base code (index.html)
+   hasn't loaded yet, so this module works with or without it present.
+───────────────────────────────────────────────────────────── */
+
+function fbTrack(eventName, params) {
+  if (typeof window === 'undefined' || typeof window.fbq !== 'function') return;
+  window.fbq('track', eventName, params);
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -88,13 +97,21 @@ export function trackSelectItem(product, listName = 'Collection', index = 0) {
 /** Fire when a variant is added to cart. */
 export function trackAddToCart(product, variant, quantity = 1) {
   if (!product) return;
+  const item = buildItem(product, variant, quantity);
+  const value = parseFloat(variant?.price?.amount || product.price || 0) * quantity;
+
   push({
     event: 'add_to_cart',
-    ecommerce: {
-      currency: 'INR',
-      value:    parseFloat(variant?.price?.amount || product.price || 0) * quantity,
-      items:    [buildItem(product, variant, quantity)],
-    },
+    ecommerce: { currency: 'INR', value, items: [item] },
+  });
+
+  fbTrack('AddToCart', {
+    content_ids:   [item.item_id],
+    content_type:  'product',
+    content_name:  item.item_name,
+    contents:      [{ id: item.item_id, quantity: item.quantity }],
+    value,
+    currency: 'INR',
   });
 }
 
@@ -181,6 +198,14 @@ export function trackPurchase(orderData) {
       currency,
       items,
     },
+  });
+
+  fbTrack('Purchase', {
+    content_ids:  items.map((i) => i.item_id).filter(Boolean),
+    content_type: 'product',
+    contents:     items.map((i) => ({ id: i.item_id, quantity: i.quantity })),
+    value:        total,
+    currency,
   });
 
   sessionStorage.setItem(firedKey, '1');
