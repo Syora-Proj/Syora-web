@@ -56,7 +56,17 @@ export default async function handler(req, res) {
         : undefined,
     });
 
-    return res.status(200).json({ orderName });
+    return res.status(200).json({
+      orderName,
+      total: cart.total + shippingFee,
+      currency: cart.currency,
+      items: cart.lines.map((l) => ({
+        item_id: l.variantId,
+        item_name: l.title,
+        price: l.price,
+        quantity: l.quantity,
+      })),
+    });
   } catch (err) {
     console.error('[create-cod-order]', err);
     return res.status(500).json({ error: 'Could not place your order. Please try again.' });

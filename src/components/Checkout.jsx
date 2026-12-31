@@ -23,6 +23,21 @@ import Navbar from './Navbar';
 import Footer from './Footer';
 import './Checkout.css';
 
+/**
+ * Stash the real, server-computed order total/currency/items so
+ * OrderConfirmation can fire an accurate purchase event. Never pass this
+ * data via the URL — sessionStorage keeps it off the page itself and off
+ * any logs that capture query strings, and it's read once then removed.
+ */
+function stashOrderForAnalytics({ orderName, total, currency, items }) {
+  try {
+    sessionStorage.setItem(
+      `order_data_${orderName}`,
+      JSON.stringify({ total, currency, items }),
+    );
+  } catch (_) { /* sessionStorage unavailable — purchase event is skipped, never faked */ }
+}
+
 const INDIAN_STATES = [
   ['AN', 'Andaman and Nicobar Islands'], ['AP', 'Andhra Pradesh'], ['AR', 'Arunachal Pradesh'],
   ['AS', 'Assam'], ['BR', 'Bihar'], ['CH', 'Chandigarh'], ['CT', 'Chhattisgarh'],
@@ -156,6 +171,7 @@ export default function Checkout() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Could not place your order.');
+        stashOrderForAnalytics(data);
         navigate(`/order-confirmation?order_number=${encodeURIComponent(data.orderName)}&cod=1`);
         return;
       }
@@ -191,6 +207,7 @@ export default function Checkout() {
             });
             const verifyData = await verifyRes.json();
             if (!verifyRes.ok) throw new Error(verifyData.error || 'Could not verify your payment.');
+            stashOrderForAnalytics(verifyData);
             navigate(`/order-confirmation?order_number=${encodeURIComponent(verifyData.orderName)}`);
           } catch (err) {
             setSubmitError(err.message || 'Payment succeeded but something went wrong finalizing your order. Contact us with your payment ID.');

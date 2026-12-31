@@ -4,7 +4,7 @@ import { useCart } from '../context/CartContext';
 import { formatMoney } from '../lib/shopify/products';
 import { getBestSellers } from '../lib/shopify/catalog';
 import { useAsyncData } from '../hooks/useAsyncData';
-import { trackBeginCheckout, trackViewCart } from '../lib/analytics';
+import { trackBeginCheckout, trackViewCart, trackRemoveFromCart } from '../lib/analytics';
 import { UNIVERSES } from '../data/universes';
 import { productPath } from '../data/productCatalog';
 import { ProductCard } from './ProductGrid';
@@ -94,7 +94,16 @@ export default function CartPage() {
                             <span aria-live="polite">{line.quantity}</span>
                             <button type="button" disabled={cartLoading} onClick={() => updateCartLine(line.id, line.quantity + 1)} aria-label="Increase quantity">+</button>
                           </div>
-                          <button type="button" className="cp__remove" disabled={cartLoading} onClick={() => removeFromCart(line.id)} aria-label={`Remove ${name} from bag`}>Remove</button>
+                          <button
+                            type="button"
+                            className="cp__remove"
+                            disabled={cartLoading}
+                            onClick={() => {
+                              trackRemoveFromCart({ title: product?.title }, line.variant, line.quantity);
+                              removeFromCart(line.id);
+                            }}
+                            aria-label={`Remove ${name} from bag`}
+                          >Remove</button>
                         </div>
                       </div>
                       <p className="cp__total">{formatMoney(line.total)}</p>

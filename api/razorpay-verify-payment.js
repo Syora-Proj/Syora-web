@@ -38,7 +38,12 @@ export default async function handler(req, res) {
     // Idempotency: the webhook (if configured) may have already created this order.
     const existing = await findOrderByGatewayOrderId(razorpay_order_id);
     if (existing) {
-      return res.status(200).json({ orderName: existing.name });
+      return res.status(200).json({
+        orderName: existing.name,
+        total: existing.total,
+        currency: existing.currency,
+        items: existing.items,
+      });
     }
 
     const order = await getRazorpayOrder(razorpay_order_id);
@@ -73,7 +78,17 @@ export default async function handler(req, res) {
         : undefined,
     });
 
-    return res.status(200).json({ orderName });
+    return res.status(200).json({
+      orderName,
+      total: cart.total + parseFloat(notes.shipping_fee || '0'),
+      currency: cart.currency,
+      items: cart.lines.map((l) => ({
+        item_id: l.variantId,
+        item_name: l.title,
+        price: l.price,
+        quantity: l.quantity,
+      })),
+    });
   } catch (err) {
     console.error('[razorpay-verify-payment]', err);
     return res.status(500).json({ error: 'Payment succeeded but we could not finalize your order. Contact us with your payment ID.' });

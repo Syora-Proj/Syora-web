@@ -12,7 +12,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { formatMoney } from '../lib/shopify/products';
-import { trackViewCart, trackBeginCheckout } from '../lib/analytics';
+import { trackViewCart, trackBeginCheckout, trackRemoveFromCart } from '../lib/analytics';
 
 export default function CartDrawer() {
   const {
@@ -156,7 +156,10 @@ export default function CartDrawer() {
                         <button
                           className="cart-line__remove"
                           disabled={isUpdating}
-                          onClick={() => removeFromCart(line.id)}
+                          onClick={() => {
+                            trackRemoveFromCart({ title: line.variant?.product?.title }, line.variant, line.quantity);
+                            removeFromCart(line.id);
+                          }}
                           aria-label={`Remove ${line.variant?.product?.title} from bag`}
                         >
                           Remove

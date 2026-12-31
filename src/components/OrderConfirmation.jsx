@@ -32,14 +32,23 @@ export default function OrderConfirmation() {
   const isCod        = searchParams.get('cod') === '1';
 
   useEffect(() => {
-    // Fire purchase event once, guarded against duplicate firing on refresh
+    // Fire purchase event once, guarded against duplicate firing on refresh.
+    // The real total/currency/items come from Checkout.jsx, stashed right after
+    // the order was actually created server-side (see stashOrderForAnalytics) —
+    // never from a URL param. If that data isn't there (e.g. this page was
+    // reloaded or opened directly), the event is skipped rather than faked.
     if (orderNumber && !tracked) {
-      trackPurchase({
-        orderId:  orderNumber,
-        total:    0,         // Actual total available via Admin API if needed; do not trust URL params
-        currency: 'INR',
-        items:    [],
-      });
+      const key = `order_data_${orderNumber}`;
+      const raw = sessionStorage.getItem(key);
+      if (raw) {
+        try {
+          const { total, currency, items } = JSON.parse(raw);
+          if (typeof total === 'number' && Array.isArray(items)) {
+            trackPurchase({ orderId: orderNumber, total, currency, items });
+          }
+        } catch (_) { /* malformed stash — skip rather than guess */ }
+        sessionStorage.removeItem(key);
+      }
       setTracked(true);
     }
   }, [orderNumber, tracked]);

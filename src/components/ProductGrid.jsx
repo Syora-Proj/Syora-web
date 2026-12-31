@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useWishlisted } from '../lib/wishlist';
+import { trackViewItemList, trackSelectItem } from '../lib/analytics';
 import { productPath as pathFor } from '../data/productCatalog';
 import { colourHex } from '../lib/colours';
 import {
@@ -36,10 +37,11 @@ const MAX_SWATCHES = 5;
  * `badge` is resolved by the grid (see `meaningfulBadges`) so a label that sits on
  * most of the catalogue is not repeated on every card.
  */
-export function ProductCard({ product, badge: badgeProp }) {
+export function ProductCard({ product, badge: badgeProp, listName, index = 0 }) {
   const productHandle = product.handle || product.id;
   const productPath = pathFor(productHandle);
   const [wishlisted, toggleWishlist] = useWishlisted(productHandle);
+  const handleSelect = () => { if (listName) trackSelectItem(product, listName, index); };
 
   // The brand is already everywhere on SYORA's own site, so the card leads with the style name.
   const displayName = String(product.name || '').replace(/^syora\s+/i, '') || product.name;
@@ -66,7 +68,7 @@ export function ProductCard({ product, badge: badgeProp }) {
       className={`product-card${soldOut ? ' product-card--soldout' : ''}${product.imgHover ? ' product-card--has-hover' : ''}`}
     >
       <div className="product-card__img-wrap">
-        <Link to={productPath} className="product-card__media" tabIndex={-1} aria-hidden="true">
+        <Link to={productPath} className="product-card__media" tabIndex={-1} aria-hidden="true" onClick={handleSelect}>
           <img
             src={product.img}
             alt=""
@@ -101,7 +103,7 @@ export function ProductCard({ product, badge: badgeProp }) {
       </div>
       <div className="product-card__info">
         <h3 className="product-card__name">
-          <Link to={productPath} className="product-card__link">{displayName}</Link>
+          <Link to={productPath} className="product-card__link" onClick={handleSelect}>{displayName}</Link>
         </h3>
         <p className="product-card__price">
           <span className="product-card__price-now">{product.price}</span>
@@ -249,6 +251,13 @@ export default function ProductGrid({
 
   const keepBadges = useMemo(() => meaningfulBadges(products), [products]);
   const badgeFor = (p) => (p.badge && keepBadges.has(p.badge) ? titleCaseBadge(p.badge) : null);
+
+  // GA4 view_item_list — fires once per distinct visible set (filter/sort changes count as a new list).
+  const visibleIds = visible.map((p) => p.id || p.handle).join(',');
+  useEffect(() => {
+    if (visible.length > 0) trackViewItemList(visible, title);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleIds, title]);
 
   const count = products.length;
   const noun = count === 1 ? 'Product' : 'Products';
@@ -432,11 +441,13 @@ export default function ProductGrid({
 
         {visible.length > 0 ? (
           <div className="product-grid__cards">
-            {visible.map((p) => (
+            {visible.map((p, i) => (
               <ProductCard
                 key={p.id}
                 product={{ ...p, imgHover: p.imgSecond || p.imgHover }}
                 badge={badgeFor(p)}
+                listName={title}
+                index={i}
               />
             ))}
           </div>

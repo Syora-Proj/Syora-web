@@ -240,8 +240,41 @@ export async function createShopifyOrder({ lines, address, email, shippingFee, t
  */
 export async function findOrderByGatewayOrderId(gatewayOrderId) {
   const data = await adminFetch(
-    `query($q: String!) { orders(first: 1, query: $q) { edges { node { id name } } } }`,
+    `query($q: String!) {
+      orders(first: 1, query: $q) {
+        edges {
+          node {
+            id
+            name
+            totalPriceSet { shopMoney { amount currencyCode } }
+            lineItems(first: 50) {
+              edges {
+                node {
+                  title
+                  quantity
+                  variant { id }
+                  originalUnitPriceSet { shopMoney { amount } }
+                }
+              }
+            }
+          }
+        }
+      }
+    }`,
     { q: `tag:'gateway_order_id:${gatewayOrderId}'` },
   );
-  return data.orders.edges[0]?.node || null;
+  const order = data.orders.edges[0]?.node || null;
+  if (!order) return null;
+  return {
+    id: order.id,
+    name: order.name,
+    total: parseFloat(order.totalPriceSet.shopMoney.amount),
+    currency: order.totalPriceSet.shopMoney.currencyCode,
+    items: order.lineItems.edges.map((e) => ({
+      item_id: e.node.variant?.id || null,
+      item_name: e.node.title,
+      price: parseFloat(e.node.originalUnitPriceSet.shopMoney.amount),
+      quantity: e.node.quantity,
+    })),
+  };
 }
